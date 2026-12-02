@@ -225,14 +225,7 @@ module cut_fill_holes_grid(size_mm, hole_d, hex_width, holes_x, holes_y, hole_de
 
 // ===== IMPLEMENTATION ===== //
 
-// Wird aus einer anderen Datei `use <bin normal.scad>` aufgerufen, lassen sich die
-// Rastermaße überschreiben: gridbin(gridx = 4, gridy = 2, gridz = 4);
-// Ohne Argumente gelten die Parameter oben (Standalone-Render).
-module gridbin(
-    gridx = gridx,
-    gridy = gridy,
-    gridz = gridz
-) {
+module gridbin() {
     bin1 = new_bin(
         grid_size = [gridx, gridy],
         height_mm = height(gridz, gridz_define, enable_zsnap),

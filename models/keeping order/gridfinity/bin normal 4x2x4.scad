@@ -1,6 +1,7 @@
 // ============================================================
-// Gridfinity Bin 4x2x4
-// Standard-Behälter (ein Fach, ohne Tabs) auf Basis von bin normal.scad
+// Gridfinity Bin 4x2x4 mit 10 mm Bodenfüllung
+// Ein Fach, massiver Boden 10 mm -> Fach 9,8 mm tief
+// Aufbau wie bin normal.scad, aber mit eigenen Parametern
 // ============================================================
 
 // --- Render Settings ----------------------------------------
@@ -8,13 +9,57 @@ $fa = 4;
 $fs = 0.25;
 
 // --- Imports ------------------------------------------------
-use <bin normal.scad>
+include <../../../modules/gridfinity/src/core/standard.scad>
+use <../../../modules/gridfinity/src/core/bin.scad>
+use <../../../modules/gridfinity/src/core/cutouts.scad>
+use <../../../modules/gridfinity/src/core/gridfinity-rebuilt-holes.scad>
+use <../../../modules/gridfinity/src/core/gridfinity-rebuilt-utility.scad>
 
 // --- Parameters ---------------------------------------------
-_grid_x = 4; // Raster X [Einheiten]
-_grid_y = 2; // Raster Y [Einheiten]
-_grid_z = 4; // Höhe [7-mm-Einheiten, ohne Stacking Lip]
-height_internal = 3;
+_grid_x = 4;       // Raster X [Einheiten]
+_grid_y = 2;       // Raster Y [Einheiten]
+_grid_z = 4;       // Höhe [7-mm-Einheiten, ohne Stacking Lip]
+_fill_height = 10; // Massiver Boden im Innenraum [mm]
+
+// --- Computed Values ----------------------------------------
+_gridz_define = 0;   // 7-mm-Raster (ohne Stacking Lip)
+_enable_zsnap = true;
+_include_lip = true;
+_magnet_holes = true;
+
+_bin_height = height(_grid_z, _gridz_define, _enable_zsnap);            // 28 mm
+_inner_height = _bin_height
+    - BASE_HEIGHT
+    - (_include_lip ? STACKING_LIP_SUPPORT_HEIGHT : 0);                 // 19,8 mm
+// Der Fach-Cutter schneidet von der Oberkante der Füllung nach unten.
+// Schnitttiefe = Innenhöhe - gewünschte Füllhöhe.
+_compartment_depth = _inner_height - _fill_height;                      // 9,8 mm
+_hole_options = bundle_hole_options(
+    refined_hole = false,
+    magnet_hole = _magnet_holes);
 
 // --- Main Model ---------------------------------------------
-gridbin(gridx = _grid_x, gridy = _grid_y, gridz = _grid_z);
+bin_4x2x4();
+
+// --- Modules ------------------------------------------------
+module bin_4x2x4() {
+    b = new_bin(
+        grid_size = [_grid_x, _grid_y],
+        height_mm = _bin_height,
+        fill_height = 0,          // automatisch: Füllung = gesamter Innenraum
+        include_lip = _include_lip,
+        hole_options = _hole_options,
+        only_corners = false,
+        thumbscrew = false
+    );
+
+    bin_render(b) {
+        bin_subdivide(b, [1, 1]) {
+            cut_compartment_auto(
+                cgs(height = _compartment_depth),
+                5,      // style_tab: keine Tab
+                false,
+                0);     // scoop: keine Schaufel
+        }
+    }
+}
