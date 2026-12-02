@@ -1,6 +1,6 @@
 // ============================================================
 // Gridfinity Bin 2x2x4 mit Cricut-Tool-Ausschnitten
-// Füllung so tief wie möglich (größter Werkzeug-Radius + Restboden)
+// Füllung so tief wie möglich: größter Werkzeug-Radius bis auf die Basis-Oberkante
 // Anzahl und Lage der Werkzeuge folgen aus dem Werkzeug-Footprint
 // Aufbau wie bin normal.scad, aber mit eigenen Parametern
 // ============================================================
@@ -21,7 +21,7 @@ use <../../../modules/gridfinity/src/core/wall.scad>
 _grid_x = 2;         // Raster X [Einheiten]
 _grid_y = 2;         // Raster Y [Einheiten]
 _grid_z = 4;         // Höhe [7-mm-Einheiten, ohne Stacking Lip]
-_min_floor = 1;      // Restboden über der Basis [mm]
+_min_floor = 0;      // Restboden über der Basis [mm]; 0 = bündig mit Basis-Oberkante
 _tool_gap = 1;       // Abstand zwischen den Werkzeugen in X [mm]
 
 // Cricut-Tool-Zylinder entlang der lokalen Z-Achse: [Ø, Höhe, Z-Mitte]
@@ -35,9 +35,9 @@ _tool_parts = [
 _bin_height = height(_grid_z, 0, true);                                 // 28 mm
 _top_z = _bin_height + stacking_lip_height();                           // 31,55 mm
 
-// Füllung so tief wie möglich: größter Werkzeug-Radius + Restboden über der Basis
+// Füllung so tief wie möglich: größter Werkzeug-Radius bis auf die Basis-Oberkante
 _tool_max_radius = max([for (p = _tool_parts) p[0] / 2]);               // 12,5 mm
-_fill_height = _tool_max_radius + _min_floor;                           // 13,5 mm
+_fill_height = _tool_max_radius + _min_floor;                           // 12,5 mm
 // Schnitttiefe des Fachs - entspricht `depth` aus bin normal.scad
 _depth = _bin_height - BASE_HEIGHT - STACKING_LIP_SUPPORT_HEIGHT
     - _fill_height;                                                     // 6,3 mm
