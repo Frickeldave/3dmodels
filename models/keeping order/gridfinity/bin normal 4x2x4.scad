@@ -1,6 +1,6 @@
 // ============================================================
 // Gridfinity Bin 2x2x4 mit Cricut-Tool-Ausschnitten
-// Fachebene (= Oberkante der Ausschnitte) 10 mm unter der Oberkante
+// Füllung so tief wie möglich (größter Werkzeug-Radius + Restboden)
 // Anzahl und Lage der Werkzeuge folgen aus dem Werkzeug-Footprint
 // Aufbau wie bin normal.scad, aber mit eigenen Parametern
 // ============================================================
@@ -21,7 +21,7 @@ use <../../../modules/gridfinity/src/core/wall.scad>
 _grid_x = 2;         // Raster X [Einheiten]
 _grid_y = 2;         // Raster Y [Einheiten]
 _grid_z = 4;         // Höhe [7-mm-Einheiten, ohne Stacking Lip]
-_top_clearance = 10; // Abstand Oberkante bis Fachebene [mm]
+_min_floor = 1;      // Restboden über der Basis [mm]
 _tool_gap = 1;       // Abstand zwischen den Werkzeugen in X [mm]
 
 // Cricut-Tool-Zylinder entlang der lokalen Z-Achse: [Ø, Höhe, Z-Mitte]
@@ -34,11 +34,13 @@ _tool_parts = [
 // --- Computed Values ----------------------------------------
 _bin_height = height(_grid_z, 0, true);                                 // 28 mm
 _top_z = _bin_height + stacking_lip_height();                           // 31,55 mm
-// Massiver Boden bis zur Fachebene (oberste Kante inkl. Lip)
-_fill_height = _top_z - _top_clearance - BASE_HEIGHT;                   // 14,55 mm
+
+// Füllung so tief wie möglich: größter Werkzeug-Radius + Restboden über der Basis
+_tool_max_radius = max([for (p = _tool_parts) p[0] / 2]);               // 12,5 mm
+_fill_height = _tool_max_radius + _min_floor;                           // 13,5 mm
 // Schnitttiefe des Fachs - entspricht `depth` aus bin normal.scad
 _depth = _bin_height - BASE_HEIGHT - STACKING_LIP_SUPPORT_HEIGHT
-    - _fill_height;                                                     // 5,25 mm
+    - _fill_height;                                                     // 6,3 mm
 
 _bin = new_bin(
     grid_size = [_grid_x, _grid_y],
@@ -49,7 +51,8 @@ _bin = new_bin(
 );
 
 echo(str("Fachebene z = ", BASE_HEIGHT + _fill_height,
-    " mm, Oberkante z = ", _top_z, " mm"));
+    " mm, Oberkante z = ", _top_z,
+    " mm (Abstand ", _top_z - BASE_HEIGHT - _fill_height, " mm)"));
 
 // --- Werkzeug-Layout (dynamisch) -----------------------------
 // Footprint aus der Zylinderliste: Breite in X und Ausdehnung in Y
