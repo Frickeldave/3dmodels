@@ -1,7 +1,8 @@
 // ============================================================
-// Gridfinity Bin 4x2x4 mit 25-mm-Zylindertaschen
-// Ein Fach, massiver Boden 12 mm -> Fach 7,8 mm tief
-// 6 Taschen Ø 25 x 11 mm entlang der langen Achse (1 mm Abstand)
+// Gridfinity Bin 4x2x4 mit liegenden Zylindertaschen
+// Ein Fach, massiver Boden 13,5 mm -> Fach 6,3 mm tief
+// 6 Halbzylinder-Taschen Ø 25 x 11 mm entlang der langen Achse (1 mm Abstand)
+// Achse quer zur langen Achse; halber Durchmesser (12,5 mm) liegt in der Füllung
 // Aufbau wie bin normal.scad, aber mit eigenen Parametern
 // ============================================================
 
@@ -17,13 +18,13 @@ use <../../../modules/gridfinity/src/core/gridfinity-rebuilt-holes.scad>
 use <../../../modules/gridfinity/src/core/gridfinity-rebuilt-utility.scad>
 
 // --- Parameters ---------------------------------------------
-_grid_x = 4;        // Raster X [Einheiten]
-_grid_y = 2;        // Raster Y [Einheiten]
-_grid_z = 4;        // Höhe [7-mm-Einheiten, ohne Stacking Lip]
-_fill_height = 12;  // Massiver Boden im Innenraum [mm]
-_cyl_diameter = 25; // Durchmesser der Zylindertaschen [mm]
-_cyl_height = 11;   // Tiefe der Zylindertaschen [mm]
-_cyl_gap = 1;       // Abstand zwischen den Taschen [mm]
+_grid_x = 4;           // Raster X [Einheiten]
+_grid_y = 2;           // Raster Y [Einheiten]
+_grid_z = 4;           // Höhe [7-mm-Einheiten, ohne Stacking Lip]
+_cyl_diameter = 25;    // Durchmesser der Zylindertaschen [mm]
+_cyl_length = 11;      // Länge der liegenden Taschen in Y [mm]
+_cyl_gap = 1;          // Abstand zwischen den Taschen [mm]
+_floor_thickness = 1;  // Restboden unter den Taschen über der Basis [mm]
 
 // --- Computed Values ----------------------------------------
 _gridz_define = 0;   // 7-mm-Raster (ohne Stacking Lip)
@@ -35,10 +36,12 @@ _bin_height = height(_grid_z, _gridz_define, _enable_zsnap);            // 28 mm
 _inner_height = _bin_height
     - BASE_HEIGHT
     - (_include_lip ? STACKING_LIP_SUPPORT_HEIGHT : 0);                 // 19,8 mm
+// Massiver Boden: halber Zylinderdurchmesser + Restboden
+_fill_height = _cyl_diameter / 2 + _floor_thickness;                    // 13,5 mm
 // Entspricht dem Parameter `depth` aus bin normal.scad:
 // Der Fach-Cutter schneidet von der Oberkante der Füllung nach unten,
 // der Rest bleibt als massiver Boden stehen.
-_depth = _inner_height - _fill_height;                                  // 7,8 mm
+_depth = _inner_height - _fill_height;                                  // 6,3 mm
 _hole_options = bundle_hole_options(
     refined_hole = false,
     magnet_hole = _magnet_holes);
@@ -78,11 +81,13 @@ module bin_4x2x4(b) {
                 0);     // scoop: keine Schaufel
         }
 
-        // Taschen von der Fachebene nach unten ausschneiden
+        // Taschen als liegende Halbzylinder in die Füllung schneiden:
+        // Achse quer zur langen Achse (90° um X), halber Durchmesser versenkt
         translate([0, 0, -_depth])
         for (i = [0 : _cyl_count - 1]) {
-            translate([_cyl_first_x + i * (_cyl_diameter + _cyl_gap), 0, -_cyl_height])
-            cylinder(d = _cyl_diameter, h = _cyl_height + TOLLERANCE);
+            translate([_cyl_first_x + i * (_cyl_diameter + _cyl_gap), 0, 0])
+            rotate([90, 0, 0])
+            cylinder(d = _cyl_diameter, h = _cyl_length + TOLLERANCE, center = true);
         }
     }
 }
