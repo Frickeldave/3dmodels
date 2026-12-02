@@ -53,15 +53,15 @@ module bin_4x2x4(b) {
 
         // Ausschnitte liegen auf der Fachebene
         translate([0, 0, -_depth])
-            cricut_tool();
+        for (x = [-65 : 26 : 65])
+            translate([x, -30, 0])
+                cricut_tool();
     }
 }
 
-// Cricut-Tool: 6 liegende Zylinder Ø 25 x 11 mm, 1 mm Abstand,
+// Cricut-Tool: ein liegender Zylinder Ø 25 x 11 mm,
 // Achse quer zur langen Achse, halber Durchmesser versenkt
 module cricut_tool() {
-    for (x = [-65 : 26 : 65])
-        translate([x, -30, 0])
-            rotate([90, 0, 0])
-                cylinder(d = 25, h = 11, center = true);
+    rotate([90, 0, 0])
+        cylinder(d = 25, h = 11, center = true);
 }
