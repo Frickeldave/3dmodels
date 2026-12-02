@@ -25,6 +25,7 @@ _grid_z = 4;           // Höhe [7-mm-Einheiten, ohne Stacking Lip]
 _cyl_diameter = 25;    // Durchmesser der Zylindertaschen [mm]
 _cyl_length = 11;      // Länge der liegenden Taschen in Y [mm]
 _cyl_gap = 1;          // Abstand zwischen den Taschen [mm]
+_edge_margin = 5;      // Rand von der Tasche zur Fachkante in Y [mm]
 _top_clearance = 10;   // Abstand Oberkante bis Fachebene (= Oberkante der Ausschnitte) [mm]
 
 // --- Computed Values ----------------------------------------
@@ -64,11 +65,14 @@ _compartment = bin_get_infill_size_mm(_bin) - [d_div / 2, d_div / 2, 0];
 _cyl_count = floor((_compartment.x + _cyl_gap) / (_cyl_diameter + _cyl_gap));
 _cyl_row_width = _cyl_count * _cyl_diameter + (_cyl_count - 1) * _cyl_gap;
 _cyl_first_x = -_cyl_row_width / 2 + _cyl_diameter / 2;
+// Y-Lage der Reihe: Tasche mit _edge_margin Abstand zur -Y-Fachkante
+_cyl_y = -_compartment.y / 2 + _cyl_length / 2 + _edge_margin;          // -30 mm
 
 echo(str(
     "Zylindertaschen: ", _cyl_count, " x Ø", _cyl_diameter, " mm",
     ", Reihenbreite ", _cyl_row_width, " mm",
-    " (Fachfläche ", _compartment.x, " x ", _compartment.y, " mm)"));
+    " (Fachfläche ", _compartment.x, " x ", _compartment.y, " mm)",
+    ", Y-Lage ", _cyl_y, " mm"));
 echo(str(
     "Fachebene z = ", BASE_HEIGHT + _fill_height, " mm",
     ", Oberkante z = ", _top_z, " mm",
@@ -91,7 +95,7 @@ module bin_4x2x4(b) {
         // Taschenreihe: Ursprung liegt auf der Fachebene
         translate([0, 0, -_depth])
         for (i = [0 : _cyl_count - 1])
-            translate([_cyl_first_x + i * (_cyl_diameter + _cyl_gap), 0, 0])
+            translate([_cyl_first_x + i * (_cyl_diameter + _cyl_gap), _cyl_y, 0])
                 cricut_tool();
     }
 }
