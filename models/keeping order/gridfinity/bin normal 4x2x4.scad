@@ -1,6 +1,7 @@
 // ============================================================
-// Gridfinity Bin 4x2x4 mit Cricut-Tool-Ausschnitten
+// Gridfinity Bin 2x2x4 mit Cricut-Tool-Ausschnitten
 // Fachebene (= Oberkante der Ausschnitte) 10 mm unter der Oberkante
+// Anzahl und Lage der Werkzeuge folgen aus dem Werkzeug-Footprint
 // Aufbau wie bin normal.scad, aber mit eigenen Parametern
 // ============================================================
 
@@ -17,10 +18,18 @@ use <../../../modules/gridfinity/src/core/gridfinity-rebuilt-utility.scad>
 use <../../../modules/gridfinity/src/core/wall.scad>
 
 // --- Parameters ---------------------------------------------
-_grid_x = 4;         // Raster X [Einheiten]
+_grid_x = 2;         // Raster X [Einheiten]
 _grid_y = 2;         // Raster Y [Einheiten]
 _grid_z = 4;         // Höhe [7-mm-Einheiten, ohne Stacking Lip]
 _top_clearance = 10; // Abstand Oberkante bis Fachebene [mm]
+_tool_gap = 1;       // Abstand zwischen den Werkzeugen in X [mm]
+
+// Cricut-Tool-Zylinder entlang der lokalen Z-Achse: [Ø, Höhe, Z-Mitte]
+_tool_parts = [
+    [25, 11, 0],
+    [12.1, 22, -14],
+    [20, 22, -36],
+];
 
 // --- Computed Values ----------------------------------------
 _bin_height = height(_grid_z, 0, true);                                 // 28 mm
@@ -42,6 +51,29 @@ _bin = new_bin(
 echo(str("Fachebene z = ", BASE_HEIGHT + _fill_height,
     " mm, Oberkante z = ", _top_z, " mm"));
 
+// --- Werkzeug-Layout (dynamisch) -----------------------------
+// Footprint aus der Zylinderliste: Breite in X und Ausdehnung in Y
+_tool_width = max([for (p = _tool_parts) p[0]]);                        // 25 mm
+_tool_z_min = min([for (p = _tool_parts) p[2] - p[1] / 2]);             // -47 mm
+_tool_z_max = max([for (p = _tool_parts) p[2] + p[1] / 2]);             // 5,5 mm
+// Nach rotate([90, 0, 0]) zeigt die lokale +Z-Achse nach -Y
+_tool_y_min = -_tool_z_max;                                             // -5,5 mm
+_tool_y_max = -_tool_z_min;                                             // 47 mm
+_tool_y = -(_tool_y_min + _tool_y_max) / 2;                             // mittig im Fach
+
+// Fachfläche ohne Wandüberlappung
+_compartment = bin_get_infill_size_mm(_bin) - [d_div / 2, d_div / 2, 0];
+_tool_count = floor((_compartment.x + _tool_gap) / (_tool_width + _tool_gap));
+_tool_row_width = _tool_count * _tool_width + (_tool_count - 1) * _tool_gap;
+_tool_first_x = -_tool_row_width / 2 + _tool_width / 2;
+
+assert(_tool_count > 0 && _tool_y_max - _tool_y_min <= _compartment.y,
+    "Cricut-Tool passt nicht in das Fach!");
+
+echo(str("Cricut-Tools: ", _tool_count, " Stueck, Reihenbreite ",
+    _tool_row_width, " mm (Fach ", _compartment.x, " x ", _compartment.y,
+    " mm), Y-Lage ", _tool_y, " mm"));
+
 // --- Main Model ---------------------------------------------
 bin_4x2x4(_bin);
 
@@ -51,17 +83,18 @@ module bin_4x2x4(b) {
         bin_subdivide(b, [1, 1])
             cut_compartment_auto(cgs(height = _depth), 5, false, 0);
 
-        // Ausschnitte liegen auf der Fachebene
+        // Werkzeugreihe: Ausschnitte liegen auf der Fachebene
         translate([0, 0, -_depth])
-        for (x = [-65 : 26 : 65])
-            translate([x, -30, 0])
-                cricut_tool();
+        for (i = [0 : _tool_count - 1])
+            translate([_tool_first_x + i * (_tool_width + _tool_gap), _tool_y, 0])
+            rotate([90, 0, 0])
+            cricut_tool();
     }
 }
 
-// Cricut-Tool: ein liegender Zylinder Ø 25 x 11 mm,
-// Achse quer zur langen Achse, halber Durchmesser versenkt
+// Cricut-Tool: Zylinder entlang der lokalen Z-Achse
 module cricut_tool() {
-    rotate([90, 0, 0])
-        cylinder(d = 25, h = 11, center = true);
+    for (p = _tool_parts)
+        translate([0, 0, p[2]])
+            cylinder(d = p[0], h = p[1], center = true);
 }
