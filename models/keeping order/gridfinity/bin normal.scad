@@ -41,11 +41,11 @@ $fs = 0.25; // .01
 
 /* [General Settings] */
 // number of bases along x-axis
-gridx = 1;
+gridx = 6;
 // number of bases along y-axis
-gridy = 1;
+gridy = 4;
 // bin height. See bin height information and "gridz_define" below.
-gridz = 3; //.1
+gridz = 9; //.1
 
 // Half grid sized bins.  Implies "only corners".
 half_grid = false;
@@ -54,11 +54,11 @@ half_grid = false;
 // How "gridz" is used to calculate height.  Some exclude 7mm/1U base, others exclude ~3.5mm (4.4mm nominal) stacking lip.
 gridz_define = 0; // [0:7mm increments - Excludes Stacking Lip, 1:Internal mm - Excludes Base & Stacking Lip, 2:External mm - Excludes Stacking Lip, 3:External mm]
 // Overrides internal block height of bin (for solid containers). Leave zero for default height. Units: mm
-height_internal = 10;
+height_internal = 0;
 // snap gridz height to nearest 7mm increment
-enable_zsnap = false;
+enable_zsnap = true;
 // If the top lip should exist.  Not included in height calculations.
-include_lip = false;
+include_lip = true;
 
 /* [Compartments] */
 // number of X Divisions (set to zero to have solid bin)
@@ -80,7 +80,7 @@ divider_y_thickness = 1.2; // .05
 
 /* [Solid Fill Holes] */
 // Cut holes into the solid fill
-cut_fill_holes = true;
+cut_fill_holes = false;
 // Shape of the holes: 0=round, 1=hexagon (for bits)
 fill_hole_shape = 0; // [0:Round, 1:Hexagon]
 // Diameter of round holes in mm
@@ -225,7 +225,14 @@ module cut_fill_holes_grid(size_mm, hole_d, hex_width, holes_x, holes_y, hole_de
 
 // ===== IMPLEMENTATION ===== //
 
-module gridbin() {
+// Wird aus einer anderen Datei `use <bin normal.scad>` aufgerufen, lassen sich die
+// Rastermaße überschreiben: gridbin(gridx = 4, gridy = 2, gridz = 4);
+// Ohne Argumente gelten die Parameter oben (Standalone-Render).
+module gridbin(
+    gridx = gridx,
+    gridy = gridy,
+    gridz = gridz
+) {
     bin1 = new_bin(
         grid_size = [gridx, gridy],
         height_mm = height(gridz, gridz_define, enable_zsnap),

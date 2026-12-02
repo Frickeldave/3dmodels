@@ -1,4 +1,4 @@
-$fn=400;
+$fn=30;
 
 // The depth of the complete fitting (In this drawing Y-Axis).
 pcf_depth=50;
