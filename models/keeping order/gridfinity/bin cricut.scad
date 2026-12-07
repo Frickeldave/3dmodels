@@ -21,21 +21,34 @@ use <../../../modules/gridfinity/src/core/wall.scad>
 // --- Parameters ---------------------------------------------
 _grid_x = 2;         // Raster X [Einheiten]
 _grid_y = 2;         // Raster Y [Einheiten]
-_grid_z = 4;         // Höhe [7-mm-Einheiten, ohne Stacking Lip]
+_grid_z = 6;         // Höhe [7-mm-Einheiten, ohne Stacking Lip]
 _min_floor = 0;      // Restboden über der Basis [mm]; 0 = bündig mit Basis-Oberkante
 _tool_gap = 1;       // Abstand zwischen den Werkzeugen in X [mm]
 
 // Passkontrolle: blaues Tool in einen Ausschnitt legen
-_show_insert = true;      // für den Druck auf false setzen
+_show_insert = false;      // für den Druck auf false setzen
 _tool_clearance = 0.4;    // Spiel des eingelegten Tools (Ø und Länge) [mm]
 _tool_insert_index = 1;   // Ausschnitt, in dem das Tool liegt
 
 // Cricut-Tool-Zylinder entlang der lokalen Z-Achse: [Ø, Höhe, Z-Mitte]
+// Lokales +Z zeigt nach rotate([90, 0, 0]) in Weltrichtung -Y.
+// Stufen von oben (+Z) nach unten (-Z), jeweils Z-Bereich = Mitte ± Höhe/2:
+//   Zeile 1: [10  , 11,  11]  Stufe über dem Kopf       Z   5,5 ...  16,5  (neu)
+//   Zeile 2: [25  , 11,   0]  Kopf / Griffbund          Z  -5,5 ...   5,5  = größter Ø
+//   Zeile 3: [12.1, 22, -14]  Schaft / Hals             Z -25,0 ...  -3,0  = schmalster Ø
+//   Zeile 4: [20  , 22, -36]  unterer Bund / Kappe      Z -47,0 ... -25,0
+// Unter Zeile 4 schließt zusätzlich eine Viertelkugel (_round_radius) den
+// Stapel unten rund ab; sie sitzt tangential an der Ø20-Endfläche.
 _tool_parts = [
-    [25, 11, 0],
-    [12.1, 22, -14],
-    [20, 22, -36],
+    [10, 11, 11],       // Zeile 1: Stufe über dem Kopf
+    [25, 11, 0],        // Zeile 2: Kopf / Griffbund
+    [12.1, 22, -14],    // Zeile 3: Schaft / Hals
+    [20, 22, -36],      // Zeile 4: unterer Bund / Kappe
 ];
+
+// Rundung am unteren Ende (unter Zeile 4)
+_round_radius = 10;     // Radius der Viertelkugel [mm]; 0 = keine Rundung
+                        // 10 = halber Ø von Zeile 4 (tangentialer Übergang)
 
 // --- Computed Values ----------------------------------------
 _bin_height = height(_grid_z, 0, true);                                 // 28 mm
@@ -63,12 +76,15 @@ echo(str("Fachebene z = ", BASE_HEIGHT + _fill_height,
 // --- Werkzeug-Layout (dynamisch) -----------------------------
 // Footprint aus der Zylinderliste: Breite in X und Ausdehnung in Y
 _tool_width = max([for (p = _tool_parts) p[0]]);                        // 25 mm
-_tool_z_min = min([for (p = _tool_parts) p[2] - p[1] / 2]);             // -47 mm
-_tool_z_max = max([for (p = _tool_parts) p[2] + p[1] / 2]);             // 5,5 mm
+_tool_stack_min = min([for (p = _tool_parts) p[2] - p[1] / 2]);         // -47 mm = Stapel ohne Rundung
+_tool_z_max = max([for (p = _tool_parts) p[2] + p[1] / 2]);             // 16,5 mm
+// Die Viertelkugel verlängert den Stapel am unteren Ende um ihren Radius
+_tool_z_min = _tool_stack_min - (_round_radius > 0 ? _round_radius : 0); // -57 mm
 // Nach rotate([90, 0, 0]) zeigt die lokale +Z-Achse nach -Y
-_tool_y_min = -_tool_z_max;                                             // -5,5 mm
-_tool_y_max = -_tool_z_min;                                             // 47 mm
-_tool_y = -(_tool_y_min + _tool_y_max) / 2;                             // mittig im Fach
+_tool_y_min = -_tool_z_max;                                             // -16,5 mm
+_tool_y_max = -_tool_z_min;                                             // 57 mm
+// Mittig im Fach: die Y-Ausdehnung liegt symmetrisch um y = 0
+_tool_y = -(_tool_y_min + _tool_y_max) / 2;                             // -20,25 mm
 
 // Fachfläche ohne Wandüberlappung
 _compartment = bin_get_infill_size_mm(_bin) - [d_div / 2, d_div / 2, 0];
@@ -84,7 +100,9 @@ assert(_tool_insert_index >= 0 && _tool_insert_index < _tool_count,
 
 echo(str("Cricut-Tools: ", _tool_count, " Stueck, Reihenbreite ",
     _tool_row_width, " mm (Fach ", _compartment.x, " x ", _compartment.y,
-    " mm), Y-Lage ", _tool_y, " mm"));
+    " mm), Y-Lage ", _tool_y, " mm, Laenge ", _tool_y_max - _tool_y_min,
+    " mm -> mittig von y ", _tool_y + _tool_y_min, " bis ",
+    _tool_y + _tool_y_max, " mm"));
 
 // --- Main Model ---------------------------------------------
 bin_4x2x4(_bin);
@@ -117,4 +135,20 @@ module cricut_tool(clearance = 0) {
     for (p = _tool_parts)
         translate([0, 0, p[2]])
             cylinder(d = p[0] - clearance, h = p[1] - clearance, center = true);
+
+    // Viertelkugel am unteren Ende: schliesst tangential an die Ø20-Endflaeche an
+    // (Radius wird wie die Zylinder um das Spiel reduziert)
+    if (_round_radius > 0)
+        translate([0, 0, _tool_stack_min])
+            quarter_sphere(_round_radius - clearance / 2);
+}
+
+// Viertelkugel: Kugel, beschnitten auf
+//   - die Haelfte jenseits der Endebene (lokal -Z) und
+//   - die untere Haelfte (lokal -Y = Welt -Z, nur dort ist Material)
+module quarter_sphere(r) {
+    intersection() {
+        sphere(r = r);
+        translate([-r, -r, -r]) cube([2 * r, r, r]);
+    }
 }
