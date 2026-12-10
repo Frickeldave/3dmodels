@@ -8,8 +8,9 @@
 // All outer walls share one height, no rim and no lid groove.
 // A cylindrical scoop runs across every row so stored items can
 // be gripped and lifted out of the compartments. Below the scoop
-// exits a triangular groove runs along both side walls and stops
-// short of the rear face. The front wall carries two magnet
+// exits a triangular groove runs along both side walls, cut through
+// the front face so the lid slides on from there, and stops short of
+// the rear face. The front wall carries two magnet
 // pockets and is one millimetre thicker than the magnets. Every
 // compartment is numbered in its floor, 1 top left to 100 bottom
 // right of the rotated view. The matching lid wraps left, right,
@@ -203,7 +204,7 @@ module box(grid_x, grid_y, cell_x, cell_y, cell_depth,
                             grip_radius, total_height + grip_lift, grip_overhang,
                             grip_z_from);
                 side_grooves(outer_x, outer_y, groove_depth, groove_height,
-                             groove_z_top, groove_back_gap, eps);
+                             groove_z_top, groove_back_gap, front_extra, eps);
                 if (magnets)
                     magnet_pockets(-front_extra, wall_outer, pitch_y, cell_h,
                                    magnet_cell, grid_y, magnet_diameter,
@@ -252,11 +253,12 @@ module grip_scoops(grid_x, cell_x, wall_outer, pitch_x, length,
             }
 }
 
-// Triangular grooves on both side walls, open at the front and
-// stopping groove_back_gap short of the rear face
-module side_grooves(w, h, depth, height, z_top, back_gap, eps = 0.01) {
-    length = w - back_gap + eps;
-    center_x = (w - back_gap - eps) / 2;
+// Triangular grooves on both side walls, running through the front face so
+// the lid ribs can slide in, and stopping groove_back_gap short of the rear
+module side_grooves(w, h, depth, height, z_top, back_gap, front_extra = 0,
+                    eps = 0.01) {
+    length   = w + front_extra - back_gap + eps;
+    center_x = (w - back_gap - front_extra - eps) / 2;
     translate([center_x, -eps, 0])
         groove_prism(length, depth, height, z_top, eps);
     translate([center_x, h + eps, 0])
