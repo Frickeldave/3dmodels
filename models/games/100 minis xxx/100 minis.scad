@@ -26,9 +26,9 @@ use <./100 minis box.scad>
 // --- Design Selection ---------------------------------------
 _design = "christmas_tree";  // Figure design, see the two size blocks below [string]
 
-_figures_enabled   = false;  // Draw the figures [bool]
+_figures_enabled   = true;  // Draw the figures [bool]
 _box_enabled       = true;  // Draw the box (tray) [bool]
-_lid_enabled       = false;  // Draw the matching lid, works without the box [bool]
+_lid_enabled       = true;  // Draw the matching lid, works without the box [bool]
 
 // --- Christmas Tree -----------------------------------------
 _tree_base_diameter  = 13.0;  // Largest diameter, base of the bottom cone [mm]
