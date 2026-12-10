@@ -24,7 +24,11 @@ use <./100 minis figures.scad>
 use <./100 minis box.scad>
 
 // --- Design Selection ---------------------------------------
-_design = "christmas_tree";  // Figure design, see the two size blocks below [string]
+
+// Available design options: 
+// - christmas_tree
+// - star
+_design = "christmas_tree"; // Figure design, see the two size blocks below [string]
 
 _figures_enabled   = true;  // Draw the figures [bool]
 _box_enabled       = true;  // Draw the box (tray) [bool]
