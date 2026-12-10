@@ -14,8 +14,12 @@
 // compartment is numbered in its floor, 1 top left to 100 bottom
 // right of the rotated view. The matching lid wraps left, right,
 // front and top, is flush with the rear face and carries ribs that
-// snap into the side grooves plus counter magnet pockets.
+// snap into the side grooves plus counter magnet pockets. The lid top
+// carries engraved lettering: the title on two lines and the maker mark
+// with logo and web address, see the lettering block.
 // _part selects the output: "box", "lid" or "both".
+// The modules and layout functions are reused by "100 minis.scad", which
+// derives the compartment size from the miniatures it stores.
 // ============================================================
 
 // --- Render Settings ----------------------------------------
@@ -54,13 +58,32 @@ _lid_clearance     = 0.2;  // Play between box and lid walls [mm]
 _lid_thickness     = 1.5;    // Lid material thickness, walls and top [mm]
 _lid_rib_clear     = 0.2;  // Play between rib and side groove [mm]
 
+// --- Lid Lettering ------------------------------------------
+// Laid out on a page frame centred on the lid top: X to the right of the
+// drawing, Y towards the rear, so the offsets can be read off the render.
+_lid_lettering     = true; // Engrave the lettering into the lid top [bool]
+_lid_label_lines   = ["100 Minis", "Christmas trees"];  // Lines of the title [string list]
+_lid_label_sizes   = [13, 10];  // Cap height per line, last value repeats [mm]
+_lid_label_gap     = 19;   // Distance between the title line centres [mm]
+_lid_label_offset  = [0, 32];  // Centre of the first title line [mm]
+_lid_label_font    = "Liberation Sans:style=Bold";  // Font of all lettering
+_lid_logo_file     = "Logo_Flat-Black.svg";  // Vector logo, empty hides it
+_lid_logo_height   = 16;   // Logo height [mm]
+_lid_logo_aspect   = 1.134;  // Logo width over height, places the brand text [ratio]
+_lid_logo_offset   = [-61.6, -64.8];  // Centre of the logo [mm]
+_lid_brand_text    = "frickeldave.de/handmade";  // Line right of the logo
+_lid_brand_size    = 6;    // Cap height of that line [mm]
+_lid_brand_gap     = 6;    // Free space between logo and brand text [mm]
+_lid_lettering_depth = 0.8;  // Engraving depth in the lid top [mm]
+
 // --- Computed Values ----------------------------------------
 _eps         = 0.01;                                     // Boolean tolerance [mm]
 _cell_w      = _compartment_round ? _compartment_dia : _compartment_x;  // Active cell width [mm]
 _cell_h      = _compartment_round ? _compartment_dia : _compartment_y;  // Active cell height [mm]
 _grip_radius = min(_compartment_depth - 4, _cell_w / 2); // Scoop radius, fits one row [mm]
+_grip_z_from = _side_groove_bottom + _side_groove_height; // Scoop starts at the groove top [mm]
 _number_size = min(_cell_w, _cell_h) * 0.45;             // Engraved digit height [mm]
-_magnet_z    = _floor_thickness + _compartment_depth / 2;  // Pocket height [mm]
+_magnet_z    = tray_magnet_z(_floor_thickness, _compartment_depth);  // Pocket height [mm]
 
 // --- Main Model ---------------------------------------------
 if (_part == "box" || _part == "both")
@@ -78,6 +101,7 @@ if (_part == "box" || _part == "both")
             grip_radius     = _grip_radius,
             grip_lift       = _grip_lift,
             grip_overhang   = _grip_overhang,
+            grip_z_from     = _grip_z_from,
             groove_depth    = _side_groove_depth,
             groove_height   = _side_groove_height,
             groove_bottom   = _side_groove_bottom,
@@ -119,55 +143,76 @@ if (_part == "lid" || _part == "both")
                 clearance       = _lid_clearance,
                 thickness       = _lid_thickness,
                 rib_clearance   = _lid_rib_clear,
+                lettering       = _lid_lettering,
+                lettering_depth = _lid_lettering_depth,
+                lettering_angle = _rotation_z,
+                label_lines     = _lid_label_lines,
+                label_sizes     = _lid_label_sizes,
+                label_gap       = _lid_label_gap,
+                label_offset    = _lid_label_offset,
+                label_font      = _lid_label_font,
+                logo_file       = _lid_logo_file,
+                logo_height     = _lid_logo_height,
+                logo_aspect     = _lid_logo_aspect,
+                logo_offset     = _lid_logo_offset,
+                brand_text      = _lid_brand_text,
+                brand_size      = _lid_brand_size,
+                brand_gap       = _lid_brand_gap,
                 eps             = _eps);
 
 // --- Modules ------------------------------------------------
 module box(grid_x, grid_y, cell_x, cell_y, cell_depth,
            cell_round, cell_diameter,
            wall_inner, wall_outer, floor_thickness,
-           grip_radius, grip_lift, grip_overhang,
+           grip_radius, grip_lift, grip_overhang, grip_z_from,
            groove_depth, groove_height, groove_bottom, groove_back_gap,
            magnets, magnet_diameter, magnet_thickness, magnet_cell, magnet_z,
            numbers, number_size, number_depth, number_angle,
            eps = 0.01) {
     assert(grid_x * grid_y == 100, "Grid must contain exactly 100 compartments");
 
-    cell_w       = cell_round ? cell_diameter : cell_x;
-    cell_h       = cell_round ? cell_diameter : cell_y;
+    cell         = cell_size(cell_round, cell_x, cell_y, cell_diameter);
+    cell_w       = cell[0];
+    cell_h       = cell[1];
     pitch_x      = cell_w + wall_inner;
     pitch_y      = cell_h + wall_inner;
-    outer_x      = 2 * wall_outer + grid_x * cell_w + (grid_x - 1) * wall_inner;
-    outer_y      = 2 * wall_outer + grid_y * cell_h + (grid_y - 1) * wall_inner;
+    outer        = tray_outer(grid_x, grid_y, cell_w, cell_h, wall_inner, wall_outer);
+    outer_x      = outer[0];
+    outer_y      = outer[1];
     total_height = floor_thickness + cell_depth;
 
     echo(str("Tray size: ", outer_x, " x ", outer_y, " x ", total_height, " mm"));
 
     groove_z_top = groove_bottom + groove_height;
-    front_extra  = magnets ? max(0, magnet_thickness + 1 - wall_outer) : 0;
+    front_extra  = tray_front_extra(magnets, magnet_thickness, wall_outer);
 
     assert(!magnets || (magnet_diameter < cell_h && 2 * magnet_cell < grid_y),
            "Magnet pockets must fit into two separate compartments");
 
+    // Drawn as one solid: the hundred compartments plus the scoops overrun the
+    // CSG normalisation of the preview, which then stays empty or shows gaps.
     translate([-(outer_x - front_extra) / 2, -outer_y / 2, 0])
-        difference() {
-            outer_body(outer_x, outer_y, total_height, front_extra);
-            translate([0, 0, floor_thickness])
-                compartments(grid_x, grid_y, cell_w, cell_h, cell_depth,
-                             cell_round, cell_diameter,
-                             wall_outer, pitch_x, pitch_y, eps);
-            grip_scoops(grid_x, cell_w, wall_outer, pitch_x, outer_y,
-                        grip_radius, total_height + grip_lift, grip_overhang);
-            side_grooves(outer_x, outer_y, groove_depth, groove_height,
-                         groove_z_top, groove_back_gap, eps);
-            if (magnets)
-                magnet_pockets(-front_extra, wall_outer, pitch_y, cell_h,
-                               magnet_cell, grid_y, magnet_diameter,
-                               magnet_thickness, magnet_z, 1, eps);
-            if (numbers)
-                compartment_numbers(grid_x, grid_y, cell_w, cell_h, wall_outer,
-                                    pitch_x, pitch_y, number_size, number_depth,
-                                    floor_thickness, number_angle, eps);
-        }
+        render()
+            difference() {
+                outer_body(outer_x, outer_y, total_height, front_extra);
+                translate([0, 0, floor_thickness])
+                    compartments(grid_x, grid_y, cell_w, cell_h, cell_depth,
+                                 cell_round, cell_diameter,
+                                 wall_outer, pitch_x, pitch_y, eps);
+                grip_scoops(grid_x, cell_w, wall_outer, pitch_x, outer_y,
+                            grip_radius, total_height + grip_lift, grip_overhang,
+                            grip_z_from);
+                side_grooves(outer_x, outer_y, groove_depth, groove_height,
+                             groove_z_top, groove_back_gap, eps);
+                if (magnets)
+                    magnet_pockets(-front_extra, wall_outer, pitch_y, cell_h,
+                                   magnet_cell, grid_y, magnet_diameter,
+                                   magnet_thickness, magnet_z, 1, eps);
+                if (numbers)
+                    compartment_numbers(grid_x, grid_y, cell_w, cell_h, wall_outer,
+                                        pitch_x, pitch_y, number_size, number_depth,
+                                        floor_thickness, number_angle, eps);
+            }
 }
 
 // Outer shell, front wall (-X side) grown outwards by front_extra
@@ -192,14 +237,19 @@ module compartments(grid_x, grid_y, cell_x, cell_y, cell_depth,
                         cube([cell_x, cell_y, cell_depth + 2 * eps]);
 }
 
-// Cylindrical scoops, one per row, running over the full tray width
+// Cylindrical scoops, one per row, running over the full tray width. The cut
+// starts at z_from so the side groove below it stays intact.
 module grip_scoops(grid_x, cell_x, wall_outer, pitch_x, length,
-                   radius, z_axis, overhang) {
+                   radius, z_axis, overhang, z_from = 0) {
     cut_length = length + overhang;
     for (ix = [0 : grid_x - 1])
         translate([wall_outer + ix * pitch_x + cell_x / 2, length / 2, z_axis])
-            rotate([90, 0, 0])
-                cylinder(r = radius, h = cut_length, center = true);
+            intersection() {
+                rotate([90, 0, 0])
+                    cylinder(r = radius, h = cut_length, center = true);
+                translate([-radius - 1, -cut_length / 2, z_from - z_axis])
+                    cube([2 * radius + 2, cut_length, radius + z_axis - z_from + 1]);
+            }
 }
 
 // Triangular grooves on both side walls, open at the front and
@@ -245,21 +295,32 @@ module lid(grid_x, grid_y, cell_x, cell_y, cell_depth,
            groove_depth, groove_height, groove_bottom, groove_back_gap,
            magnets, magnet_diameter, magnet_thickness, magnet_cell, magnet_z,
            clearance, thickness, rib_clearance,
+           lettering = false, lettering_depth = 0.8, lettering_angle = 0,
+           label_lines = [], label_sizes = 10, label_gap = 10,
+           label_offset = [0, 0], label_font = "Liberation Sans:style=Bold",
+           logo_file = "", logo_height = 10, logo_aspect = 1.134,
+           logo_offset = [0, 0],
+           brand_text = "", brand_size = 5, brand_gap = 5,
            eps = 0.01) {
     // same layout as the box so both parts match
-    cell_w       = cell_round ? cell_diameter : cell_x;
-    cell_h       = cell_round ? cell_diameter : cell_y;
-    outer_x      = 2 * wall_outer + grid_x * cell_w + (grid_x - 1) * wall_inner;
-    outer_y      = 2 * wall_outer + grid_y * cell_h + (grid_y - 1) * wall_inner;
+    cell         = cell_size(cell_round, cell_x, cell_y, cell_diameter);
+    cell_w       = cell[0];
+    cell_h       = cell[1];
+    outer        = tray_outer(grid_x, grid_y, cell_w, cell_h, wall_inner, wall_outer);
+    outer_x      = outer[0];
+    outer_y      = outer[1];
     total_height = floor_thickness + cell_depth;
     pitch_y      = cell_h + wall_inner;
-    front_extra  = magnets ? max(0, magnet_thickness + 1 - wall_outer) : 0;
+    front_extra  = tray_front_extra(magnets, magnet_thickness, wall_outer);
 
     wall_front = magnets ? max(thickness, magnet_thickness + 1) : thickness;
     face_x     = -(front_extra + clearance);
     rib_depth  = groove_depth - rib_clearance;
     rib_x0     = face_x - eps;
     rib_x1     = outer_x - groove_back_gap - rib_clearance;
+    // The lettering is laid out around the middle of the closed lid top
+    top_z        = total_height + clearance + thickness;
+    decor_center = [(-front_extra - clearance - wall_front + outer_x) / 2, outer_y / 2];
 
     translate([-(outer_x - front_extra) / 2, -outer_y / 2, 0])
         difference() {
@@ -284,6 +345,57 @@ module lid(grid_x, grid_y, cell_x, cell_y, cell_depth,
                 magnet_pockets(face_x, wall_outer, pitch_y, cell_h,
                                magnet_cell, grid_y, magnet_diameter,
                                magnet_thickness, magnet_z, -1, eps);
+            if (lettering)
+                lid_lettering(center      = decor_center,
+                              z_top       = top_z,
+                              angle       = lettering_angle,
+                              depth       = lettering_depth,
+                              lines       = label_lines,
+                              sizes       = label_sizes,
+                              line_gap    = label_gap,
+                              font        = label_font,
+                              offset      = label_offset,
+                              logo        = logo_file,
+                              logo_height = logo_height,
+                              logo_aspect = logo_aspect,
+                              logo_offset = logo_offset,
+                              brand       = brand_text,
+                              brand_size  = brand_size,
+                              brand_gap   = brand_gap,
+                              eps         = eps);
+        }
+}
+
+// Engraved lid top: the title lines centred on offset and the maker mark with
+// logo and web address next to it, cut into the closed lid. sizes holds one cap
+// height per line, the last entry repeats. The whole block is turned by -angle,
+// so it reads upright once the lid is rotated into the drawing like the
+// numbers.
+module lid_lettering(center, z_top, angle, depth,
+                     lines, sizes, line_gap, font, offset,
+                     logo, logo_height, logo_aspect, logo_offset,
+                     brand, brand_size, brand_gap, eps = 0.01) {
+    logo_w = logo_height * logo_aspect;
+    translate([center[0], center[1], z_top - depth])
+        rotate([0, 0, -angle]) {
+            for (i = [0 : len(lines) - 1])
+                let (line_size = is_list(sizes) ? sizes[min(i, len(sizes) - 1)]
+                                                : sizes)
+                    translate([offset[0], offset[1] - i * line_gap, 0])
+                        linear_extrude(height = depth + eps)
+                            text(lines[i], size = line_size, font = font,
+                                 halign = "center", valign = "center");
+            if (logo != "")
+                translate([logo_offset[0], logo_offset[1], 0])
+                    linear_extrude(height = depth + eps)
+                        resize([0, logo_height], auto = true)
+                            import(logo, center = true);
+            if (brand != "")
+                translate([logo_offset[0] + logo_w / 2 + brand_gap,
+                           logo_offset[1], 0])
+                    linear_extrude(height = depth + eps)
+                        text(brand, size = brand_size, font = font,
+                             halign = "left", valign = "center");
         }
 }
 
@@ -309,3 +421,21 @@ module compartment_numbers(grid_x, grid_y, cell_w, cell_h, wall_outer,
                         text(str((grid_x - 1 - ix) * grid_y + (grid_y - iy)),
                              size = size, halign = "center", valign = "center");
 }
+
+// --- Functions ----------------------------------------------
+// Footprint [x, y] of one compartment, round holes use the diameter twice
+function cell_size(cell_round, cell_x, cell_y, cell_diameter) =
+    cell_round ? [cell_diameter, cell_diameter] : [cell_x, cell_y];
+
+// Outer tray footprint [x, y] without the front wall grown by a magnet pocket
+function tray_outer(grid_x, grid_y, cell_w, cell_h, wall_inner, wall_outer) =
+    [2 * wall_outer + grid_x * cell_w + (grid_x - 1) * wall_inner,
+     2 * wall_outer + grid_y * cell_h + (grid_y - 1) * wall_inner];
+
+// Extra front wall thickness needed to house a magnet pocket
+function tray_front_extra(magnets, magnet_thickness, wall_outer) =
+    magnets ? max(0, magnet_thickness + 1 - wall_outer) : 0;
+
+// Middle height of a compartment wall, where the magnet pockets sit
+function tray_magnet_z(floor_thickness, cell_depth) =
+    floor_thickness + cell_depth / 2;
